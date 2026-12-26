@@ -510,7 +510,7 @@ OSString* VoodooInputSimulatorDevice::newProductString() const {
 }
 
 OSString* VoodooInputSimulatorDevice::newSerialNumberString() const {
-    return OSString::withCString("Voodoo Magic Trackpad 2 Simulator");
+    return VoodooInputNewSerialNumber(this, "Voodoo Magic Trackpad 2 Simulator");
 }
 
 OSString* VoodooInputSimulatorDevice::newTransportString() const {
@@ -522,7 +522,7 @@ OSNumber* VoodooInputSimulatorDevice::newVendorIDNumber() const {
 }
 
 OSNumber* VoodooInputSimulatorDevice::newLocationIDNumber() const {
-    return OSNumber::withNumber(0x14400000, 32);
+    return VoodooInputNewLocationId(this);
 }
 
 OSNumber* VoodooInputSimulatorDevice::newVersionNumber() const {

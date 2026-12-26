@@ -52,7 +52,7 @@ OSString* VoodooInputActuatorDevice::newProductString() const {
 }
 
 OSString* VoodooInputActuatorDevice::newSerialNumberString() const {
-    return OSString::withCString("VoodooI2C Magic Trackpad 2 Actuator");
+    return VoodooInputNewSerialNumber(this, "VoodooI2C Magic Trackpad 2 Actuator");
 }
 
 OSString* VoodooInputActuatorDevice::newTransportString() const {
@@ -64,7 +64,7 @@ OSNumber* VoodooInputActuatorDevice::newVendorIDNumber() const {
 }
 
 OSNumber* VoodooInputActuatorDevice::newLocationIDNumber() const {
-    return OSNumber::withNumber(0x14400000, 32);
+    return VoodooInputNewLocationId(this);
 }
 
 OSNumber* VoodooInputActuatorDevice::newVersionNumber() const {

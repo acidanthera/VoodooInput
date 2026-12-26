@@ -1,5 +1,8 @@
 VoodooInput Changelog
 =====================
+#### v1.1.7
+- Added optional `VoodooInput Location ID` property to tell apart trackpads of several satellites
+
 #### v1.1.6
 - Lowered macOS requirements to 10.10
 
