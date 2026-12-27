@@ -131,6 +131,10 @@ private:
     IOBufferMemoryDescriptor* input_report_buffer {nullptr};
     MAGIC_TRACKPAD_INPUT_REPORT* input_report {nullptr};
 
+    UInt32 getWidth() const;
+    UInt32 getHeight() const;
+    static SInt32 getSpan(UInt32 size, SInt32 max_span);
+    void getSurfaceDescriptor(UInt8 (&buffer)[17]) const;
     void sendReport();
     void constructReportGated(const VoodooInputEvent& multitouch_event);
 };
