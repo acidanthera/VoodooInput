@@ -147,8 +147,8 @@ void VoodooInputSimulatorDevice::constructReportGated(const VoodooInputEvent& mu
             finger_data.Touch_Major = 0;
         }
 
-        finger_data.X = (SInt16)(scaled_x - (MT2_MAX_X / 2));
-        finger_data.Y = (SInt16)(scaled_y - (MT2_MAX_Y / 2)) * -1;
+        finger_data.X = (SInt16)((scaled_x - (MT2_MAX_X / 2)) * getSpan(getWidth(), MT2_MAX_X) / MT2_MAX_X);
+        finger_data.Y = (SInt16)((scaled_y - (MT2_MAX_Y / 2)) * getSpan(getHeight(), MT2_MAX_Y) / MT2_MAX_Y) * -1;
         
         finger_data.Angle = 0x4; // pi/2
         finger_data.Identifier = touch_id + 1;
@@ -282,6 +282,34 @@ void VoodooInputSimulatorDevice::releaseResources() {
     OSSafeReleaseNULL(input_report_buffer);
 }
 
+// Physical size in 0.01 mm, turned the way macOS sees the touchpad
+UInt32 VoodooInputSimulatorDevice::getWidth() const {
+    return (engine->getTransformKey() & kIOFBSwapAxes) ? engine->getPhysicalMaxY() : engine->getPhysicalMaxX();
+}
+
+UInt32 VoodooInputSimulatorDevice::getHeight() const {
+    return (engine->getTransformKey() & kIOFBSwapAxes) ? engine->getPhysicalMaxX() : engine->getPhysicalMaxY();
+}
+
+// macOS reads one count as 0.02 mm. If a small touchpad is stretched to the size of a Magic Trackpad 2, two fingers
+// of one hand look like two hands and don't scroll. An unknown or larger size uses the whole range.
+SInt32 VoodooInputSimulatorDevice::getSpan(UInt32 size, SInt32 max_span) {
+    return (size && size / 2 < (UInt32)max_span) ? size / 2 : max_span;
+}
+
+// Report 0xD9: surface size, then the left, bottom, right and top limits of the touches, all in 0.01 mm.
+// macOS clips touches outside these limits. A Y of 0 is at 50 mm.
+void VoodooInputSimulatorDevice::getSurfaceDescriptor(UInt8 (&buffer)[17]) const {
+    UInt32 size[] = {getWidth(), getHeight()};
+    SInt32 span_x = getSpan(size[0], MT2_MAX_X);
+    SInt32 span_y = getSpan(size[1], MT2_MAX_Y);
+    SInt16 limits[] = {(SInt16)-span_x, (SInt16)(5000 - span_y), (SInt16)span_x, (SInt16)(5000 + span_y)};
+
+    buffer[0] = 0xD9;
+    memcpy(&buffer[1], size, sizeof(size));
+    memcpy(&buffer[9], limits, sizeof(limits));
+}
+
 IOReturn VoodooInputSimulatorDevice::setReport(IOMemoryDescriptor* report, IOHIDReportType reportType, IOOptionBits options) {
     UInt32 report_id = options & 0xFF;
     
@@ -332,21 +360,9 @@ IOReturn VoodooInputSimulatorDevice::setReport(IOMemoryDescriptor* report, IOHID
         }
         
         if (value == 0xD9) {
-            //Sensor Surface Width = 0x3cf0 (0xf0, 0x3c) = 15.600 cm
-            //Sensor Surface Height = 0x2b20 (0x20, 0x2b) = 11.040 cm
-
-            // It's already in 0.01 mm units
-            uint32_t rawWidth = engine->getPhysicalMaxX();
-            uint32_t rawHeight = engine->getPhysicalMaxY();
-
-            uint8_t rawWidthLower = rawWidth & 0xff;
-            uint8_t rawWidthHigher = (rawWidth >> 8) & 0xff;
-
-            uint8_t rawHeightLower = rawHeight & 0xff;
-            uint8_t rawHeightHigher = (rawHeight >> 8) & 0xff;
-
-            unsigned char buffer[] = {0xD9, rawWidthLower, rawWidthHigher, 0x00, 0x00, rawHeightLower, rawHeightHigher, 0x00, 0x00, 0x44, 0xE3, 0x52, 0xFF, 0xBD, 0x1E, 0xE4, 0x26}; //Sensor Surface Description
-            new_get_report_buffer->appendBytes(buffer, sizeof(buffer));
+            UInt8 surface[17];
+            getSurfaceDescriptor(surface);
+            new_get_report_buffer->appendBytes(surface, sizeof(surface));
         }
         
         if (value == 0x7F) {
@@ -411,20 +427,9 @@ IOReturn VoodooInputSimulatorDevice::getReport(IOMemoryDescriptor* report, IOHID
     }
     
     if (report_id == 0xD9) {
-        // Sensor Surface Width = 0x3cf0 (0xf0, 0x3c) = 15.600 cm
-        // Sensor Surface Height = 0x2b20 (0x20, 0x2b) = 11.040 cm
-        
-        uint32_t rawWidth = engine->getPhysicalMaxX();
-        uint32_t rawHeight = engine->getPhysicalMaxY();
-        
-        uint8_t rawWidthLower = rawWidth & 0xff;
-        uint8_t rawWidthHigher = (rawWidth >> 8) & 0xff;
-        
-        uint8_t rawHeightLower = rawHeight & 0xff;
-        uint8_t rawHeightHigher = (rawHeight >> 8) & 0xff;
-        
-        unsigned char buffer[] = {0xD9, rawWidthLower, rawWidthHigher, 0x00, 0x00, rawHeightLower, rawHeightHigher, 0x00, 0x00, 0x44, 0xE3, 0x52, 0xFF, 0xBD, 0x1E, 0xE4, 0x26}; // Sensor Surface Description
-        get_buffer->appendBytes(buffer, sizeof(buffer));
+        UInt8 surface[17];
+        getSurfaceDescriptor(surface);
+        get_buffer->appendBytes(surface, sizeof(surface));
     }
     
     if (report_id == 0x7F) {
@@ -443,15 +448,9 @@ IOReturn VoodooInputSimulatorDevice::getReport(IOMemoryDescriptor* report, IOHID
     }
     
     if (report_id == 0xDB) {
-        uint32_t rawWidth = engine->getPhysicalMaxX();
-        uint32_t rawHeight = engine->getPhysicalMaxY();
-        
-        uint8_t rawWidthLower = rawWidth & 0xff;
-        uint8_t rawWidthHigher = (rawWidth >> 8) & 0xff;
-        
-        uint8_t rawHeightLower = rawHeight & 0xff;
-        uint8_t rawHeightHigher = (rawHeight >> 8) & 0xff;
-        
+        UInt8 surface[17];
+        getSurfaceDescriptor(surface);
+
         unsigned char buffer[] = {0xDB, 0x01, 0x02, 0x00,
             /* Start 0xD1 */ 0xD1, 0x81, /* End 0xD1 */
             0x0D, 0x00,
@@ -461,9 +460,11 @@ IOReturn VoodooInputSimulatorDevice::getReport(IOMemoryDescriptor* report, IOHID
             0x07, 0x00,
             /* Start 0xA1 */ 0xA1, 0x00, 0x00, 0x05, 0x00, 0xFC, 0x01, /* End 0xA1 */
             0x11, 0x00,
-            /* Start 0xD9 */ 0xD9, rawWidthLower, rawWidthHigher, 0x00, 0x00, rawHeightLower, rawHeightHigher, 0x00, 0x00, 0x44, 0xE3, 0x52, 0xFF, 0xBD, 0x1E, 0xE4, 0x26,
-            /* Start 0x7F */ 0x7F, 0x00, 0x00, 0x00, 0x00 /*End 0x7F */};
+            /* 0xD9 follows */};
+        unsigned char last[] = {/* Start 0x7F */ 0x7F, 0x00, 0x00, 0x00, 0x00 /*End 0x7F */};
         get_buffer->appendBytes(buffer, sizeof(buffer));
+        get_buffer->appendBytes(surface, sizeof(surface));
+        get_buffer->appendBytes(last, sizeof(last));
     }
     
     report->writeBytes(0, get_buffer->getBytesNoCopy(), get_buffer->getLength());
