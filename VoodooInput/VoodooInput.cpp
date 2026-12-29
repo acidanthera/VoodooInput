@@ -218,11 +218,9 @@ int VoodooInputGetProductId() {
 }
 
 static UInt32 getSatelliteLocationId(const IOService* device) {
-    OSObject* property = device->copyProperty(VOODOO_INPUT_LOCATION_ID_KEY, gIOServicePlane);
+    OSObject* property = device->getProperty(VOODOO_INPUT_LOCATION_ID_KEY, gIOServicePlane);
     OSNumber* number = OSDynamicCast(OSNumber, property);
-    UInt32 locationId = number ? number->unsigned32BitValue() : 0;
-    OSSafeReleaseNULL(property);
-    return locationId;
+    return number ? number->unsigned32BitValue() : 0;
 }
 
 OSNumber* VoodooInputNewLocationId(const IOService* device) {
