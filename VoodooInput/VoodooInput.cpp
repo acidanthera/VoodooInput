@@ -216,3 +216,25 @@ int VoodooInputGetProductId() {
     
     return kVoodooInputProductMacbook8_1;
 }
+
+static UInt32 getSatelliteLocationId(const IOService* device) {
+    OSObject* property = device->getProperty(VOODOO_INPUT_LOCATION_ID_KEY, gIOServicePlane);
+    OSNumber* number = OSDynamicCast(OSNumber, property);
+    return number ? number->unsigned32BitValue() : 0;
+}
+
+OSNumber* VoodooInputNewLocationId(const IOService* device) {
+    UInt32 locationId = getSatelliteLocationId(device);
+    return OSNumber::withNumber(locationId ? locationId : kVoodooInputDefaultLocationId, 32);
+}
+
+OSString* VoodooInputNewSerialNumber(const IOService* device, const char* name) {
+    UInt32 locationId = getSatelliteLocationId(device);
+    if (!locationId) {
+        return OSString::withCString(name);
+    }
+
+    char serial[64];
+    snprintf(serial, sizeof(serial), "%s %08X", name, static_cast<unsigned int>(locationId));
+    return OSString::withCString(serial);
+}

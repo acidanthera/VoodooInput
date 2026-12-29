@@ -15,6 +15,8 @@
 #define VOODOO_INPUT_LOGICAL_MAX_Y_KEY "Logical Max Y"
 #define VOODOO_INPUT_PHYSICAL_MAX_X_KEY "Physical Max X"
 #define VOODOO_INPUT_PHYSICAL_MAX_Y_KEY "Physical Max Y"
+// Optional, a nonzero 32-bit number unique to the satellite instance and the same on every boot
+#define VOODOO_INPUT_LOCATION_ID_KEY "VoodooInput Location ID"
 
 #define VOODOO_INPUT_MAX_TRANSDUCERS 10
 #define kIOMessageVoodooInputMessage 12345
